@@ -1,0 +1,173 @@
+
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Аналіз набору чисел — Розробник: Ареф'єв Іван</title>
+<style>
+  body{font-family: Arial, Helvetica, sans-serif;line-height:1.4;padding:20px;background:#f7f7fb;color:#111}
+  .container{max-width:720px;margin:0 auto;background:#fff;padding:20px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+  h1{font-size:20px;margin:0 0 10px}
+  label{display:block;margin-top:12px;font-weight:600}
+  input[type=text]{width:100%;padding:10px;font-size:14px;border:1px solid #ccc;border-radius:6px}
+  button{margin-top:10px;padding:10px 14px;font-size:14px;border-radius:6px;border:0;background:#2563eb;color:#fff;cursor:pointer}
+  button.secondary{background:#6b7280}
+  .msg{margin-top:12px;padding:10px;border-radius:6px}
+  .error{background:#fff1f0;border:1px solid #ffcccc;color:#8b0000}
+  .ok{background:#f0fff4;border:1px solid #c6f6d5;color:#064e3b}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  th,td{padding:8px;border:1px solid #e5e7eb;text-align:left}
+  .min{background: #fffbeb} /* light highlight */
+  .max{background: #ecfeff}
+  .hint{font-size:13px;color:#374151;margin-top:6px}
+  .footer{font-size:13px;color:#6b7280;margin-top:14px}
+  .small{font-size:13px;color:#374151}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Аналіз набору чисел</h1>
+  <div class="small"><strong>Розробник:</strong> Ареф'єв Іван</div>
+  <p class="hint">Інструкція: введіть 10 чисел (дійсні, роздільник дробової частини — крапка), через кому. Кожне число — від 10 до 1000.</p>
+
+  <label for="numbers">Введіть числа (через кому):</label>
+  <input id="numbers" type="text" placeholder="Наприклад: 470,857,358,158,132,991,684,332,808,11" />
+
+  <div style="display:flex;gap:8px;">
+    <button id="calcBtn">Обчислити</button>
+    <button id="sampleBtn" class="secondary">Заповнити приклад</button>
+    <button id="clearBtn" class="secondary">Очистити</button>
+  </div>
+
+  <div id="message" class="msg" style="display:none;"></div>
+
+  <div id="result" style="display:none;margin-top:12px">
+    <table id="resTable" aria-live="polite">
+      <thead><tr><th>Індекс</th><th>Значення</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <div style="margin-top:12px">
+      <strong>Min:</strong> <span id="minVal"></span><br/>
+      <strong>Max:</strong> <span id="maxVal"></span><br/>
+      <strong>Average:</strong> <span id="avgVal"></span>
+    </div>
+  </div>
+
+  <p class="footer">Примітка: програма перевіряє формат вводу, кількість чисел та діапазон (10–1000). Average округлюється до 2 знаків після крапки.</p>
+</div>
+
+<script>
+(function(){
+  const numbersInput = document.getElementById('numbers');
+  const calcBtn = document.getElementById('calcBtn');
+  const sampleBtn = document.getElementById('sampleBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const message = document.getElementById('message');
+  const result = document.getElementById('result');
+  const rows = document.getElementById('rows');
+  const minValEl = document.getElementById('minVal');
+  const maxValEl = document.getElementById('maxVal');
+  const avgValEl = document.getElementById('avgVal');
+
+  const sample = "470,857,358,158,132,991,684,332,808,11";
+
+  function showMessage(text, type){
+    message.style.display = 'block';
+    message.textContent = text;
+    if(type === 'error'){
+      message.className = 'msg error';
+    } else {
+      message.className = 'msg ok';
+    }
+  }
+  function hideMessage(){ message.style.display = 'none'; }
+
+  function parseInput(str){
+    // split by comma, trim spaces
+    if(!str) return {error: 'Поле вводу порожнє.'};
+    const parts = str.split(',').map(s => s.trim()).filter(s => s !== '');
+    if(parts.length !== 10) return {error: 'Потрібно ввести саме 10 значень, розділених комами.'};
+    const nums = [];
+    for(let i=0;i<parts.length;i++){
+      const p = parts[i];
+      // проверяем формат: допустимы цифры, optional leading sign, optional decimal point (dot)
+      if(!/^-?\d+(\.\d+)?$/.test(p)){
+        return {error: `Неправильний формат числа на позиції ${i+1}: "${p}". Використовуйте лише цифри та точку як роздільник дробової частини.`};
+      }
+      const v = Number(p);
+      if(isNaN(v)) return {error: `Невірне число на позиції ${i+1}: "${p}".`};
+      if(v < 10 || v > 1000) return {error: `Число на позиції ${i+1} поза допустимим діапазоном (10–1000): ${v}`};
+      nums.push(v);
+    }
+    return {numbers: nums};
+  }
+
+  function compute(numbers){
+    const min = Math.min(...numbers);
+    const max = Math.max(...numbers);
+    const sum = numbers.reduce((a,b) => a+b, 0);
+    const avg = +(sum / numbers.length).toFixed(2);
+    return {min, max, avg};
+  }
+
+  function renderTable(numbers, computed){
+    rows.innerHTML = '';
+    numbers.forEach((v,i) => {
+      const tr = document.createElement('tr');
+      if(v === computed.min) tr.classList.add('min');
+      if(v === computed.max) tr.classList.add('max');
+      const tdIdx = document.createElement('td');
+      tdIdx.textContent = i+1;
+      const tdVal = document.createElement('td');
+      tdVal.textContent = v;
+      tr.appendChild(tdIdx);
+      tr.appendChild(tdVal);
+      rows.appendChild(tr);
+    });
+    minValEl.textContent = computed.min;
+    maxValEl.textContent = computed.max;
+    avgValEl.textContent = computed.avg.toFixed(2);
+    result.style.display = 'block';
+  }
+
+  calcBtn.addEventListener('click', ()=>{
+    hideMessage();
+    result.style.display = 'none';
+    const text = numbersInput.value;
+    const parsed = parseInput(text);
+    if(parsed.error){
+      showMessage(parsed.error, 'error');
+      return;
+    }
+    const comp = compute(parsed.numbers);
+    renderTable(parsed.numbers, comp);
+    showMessage('Обчислення виконано успішно.', 'ok');
+  });
+
+  sampleBtn.addEventListener('click', ()=>{
+    numbersInput.value = sample;
+    hideMessage();
+    result.style.display = 'none';
+  });
+
+  clearBtn.addEventListener('click', ()=>{
+    numbersInput.value = '';
+    hideMessage();
+    result.style.display = 'none';
+  });
+
+  // allow enter key to trigger calculation
+  numbersInput.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter') {
+      e.preventDefault();
+      calcBtn.click();
+    }
+  });
+
+  // Accessibility: aria-live for results could be added; keep it simple
+})();
+</script>
+</body>
+</html>
